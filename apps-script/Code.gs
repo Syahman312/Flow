@@ -14,9 +14,12 @@
  *
  * v2.2.0: subjects keep Type / Icon / Hours per Week, study log keeps Note,
  *         synced settings are stored in pieces so they can grow past 8.5 KB.
+ * v2.3.0: optional Google sign-in. Add script property CLIENT_ID (an OAuth web client ID)
+ *         and only emails listed on the "Members" tab can use the app; the app key stops working.
  */
 
-var VERSION = '2.2.0';
+var VERSION = '2.3.0';
+var MEMBERS_TAB = 'Members', SESSION_DAYS = 30;
 var BACKUPS_TO_KEEP = 30;
 var MAX_LOG_ROWS = 5000;
 
@@ -64,6 +67,8 @@ function doPost(e) {
     var body = JSON.parse(e.postData.contents);
     action = String(body.action || '');
     rateLimit_();
+    if (action === 'auth') return json_({ ok: true, clientId: props_().getProperty('CLIENT_ID') || '', version: VERSION });
+    if (action === 'signin') return json_(signin_(body.idToken));
     checkKey_(body.key);
     var device = String(body.device || 'device').slice(0, 40);
     var out;
@@ -84,7 +89,7 @@ function doPost(e) {
     return json_(out);
   } catch (err) {
     var msg = String(err && err.message || err);
-    if (!/Wrong app key|Too many/.test(msg)) logRow_('error', 'server:' + action, msg, err && err.stack, 'bridge');
+    if (!/Wrong app key|Too many|Signed out|Not a member/.test(msg)) logRow_('error', 'server:' + action, msg, err && err.stack, 'bridge');
     return json_({ ok: false, error: msg });
   }
 }
@@ -96,6 +101,10 @@ function setup() {
   var ss = book_();
   Object.keys(SCHEMA).forEach(function (col) { var sh = ensureTab_(ss, col); tidyTab_(sh); Logger.log('✓ Tab ' + SCHEMA[col].tab); });
   ensureSystemTabs_(ss);
+  if (!ss.getSheetByName(MEMBERS_TAB)) {
+    var m = ss.insertSheet(MEMBERS_TAB); m.appendRow(['Email']); m.appendRow([Session.getEffectiveUser().getEmail()]);
+    m.setFrozenRows(1); m.getRange('1:1').setFontWeight('bold');
+  }
   var s1 = ss.getSheetByName('Sheet1'); if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
 
   if (!p.getProperty('APP_KEY')) p.setProperty('APP_KEY', newKey_());
@@ -112,7 +121,8 @@ function setup() {
   Logger.log('✓ Calendar: ' + cal.getName());
   Logger.log('✓ Daily backup about 2am (' + Session.getScriptTimeZone() + ')');
   Logger.log('──────────────────────────────────');
-  Logger.log('APP_KEY: ' + p.getProperty('APP_KEY'));
+  Logger.log(p.getProperty('CLIENT_ID') ? '✓ Google sign-in on — only emails on the Members tab can use Flow'
+    : 'APP_KEY: ' + p.getProperty('APP_KEY') + '   (or add script property CLIENT_ID to use Google sign-in)');
   Logger.log('Now: Deploy → New deployment → Web app (Execute as: Me · Who has access: Anyone)');
 }
 
@@ -125,7 +135,7 @@ function rotateKey() {
 
 /** Time-driven trigger target. */
 function dailyBackup() {
-  try { makeBackup_('daily'); pruneSystemTabs_(); }
+  try { makeBackup_('daily'); pruneSystemTabs_(); pruneSessions_(); }
   catch (e) { logRow_('error', 'backup', 'Daily backup failed: ' + e.message, e.stack, 'bridge'); throw e; }
 }
 
@@ -647,12 +657,54 @@ function checkKey_(key) {
   var cache = CacheService.getScriptCache();
   var bad = Number(cache.get('badkeys') || 0);
   if (bad >= 10) throw new Error('Too many wrong keys. Locked for 10 minutes.');
+  if (props_().getProperty('CLIENT_ID')) {   // sign-in mode: key is a session from signin_()
+    var s = key && JSON.parse(props_().getProperty('sess_' + digest_(String(key))) || 'null');
+    if (!s || s.exp < Date.now() || !isMember_(s.email)) {
+      if (!s) cache.put('badkeys', String(bad + 1), 600);
+      throw new Error('Signed out — sign in with Google again');
+    }
+    return;
+  }
   var real = props_().getProperty('APP_KEY');
   if (!real) throw new Error('Connected, but run setup() in the Apps Script editor first');
   if (!key || digest_(String(key)) !== digest_(real)) {
     cache.put('badkeys', String(bad + 1), 600);
     throw new Error('Wrong app key');
   }
+}
+
+/* ------------------------------------------------------------------ Google sign-in + Members */
+function signin_(idToken) {
+  var clientId = props_().getProperty('CLIENT_ID');
+  if (!clientId) throw new Error('Google sign-in is off — add script property CLIENT_ID');
+  if (!idToken) throw new Error('Missing Google token');
+  var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
+  var t = res.getResponseCode() === 200 ? JSON.parse(res.getContentText()) : {};
+  var ok = t.aud === clientId && String(t.email_verified) === 'true' && Number(t.exp) * 1000 > Date.now() &&
+    (t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com');
+  if (!ok) throw new Error('Google sign-in could not be verified');
+  var email = String(t.email).toLowerCase();
+  if (!isMember_(email)) { logRow_('warn', 'security', 'Sign-in refused (not a member): ' + email, '', 'bridge'); throw new Error('Not a member: ' + email + ' — ask the owner to add you to the Members tab'); }
+  var session = newKey_();
+  props_().setProperty('sess_' + digest_(session), JSON.stringify({ email: email, exp: Date.now() + SESSION_DAYS * 864e5 }));
+  logRow_('info', 'security', 'Signed in: ' + email, '', 'bridge');
+  return { ok: true, session: session, email: email };
+}
+
+function members_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('members');
+  if (hit) return JSON.parse(hit);
+  var sh = book_().getSheetByName(MEMBERS_TAB), list = [];
+  if (sh && sh.getLastRow() > 1) list = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues()
+    .map(function (r) { return String(r[0]).trim().toLowerCase(); }).filter(String);
+  cache.put('members', JSON.stringify(list), 120);   // removals take effect within 2 minutes
+  return list;
+}
+function isMember_(email) { return members_().indexOf(String(email).toLowerCase()) >= 0; }
+
+function pruneSessions_() {
+  var p = props_(), all = p.getProperties();
+  Object.keys(all).forEach(function (k) { if (k.indexOf('sess_') === 0 && JSON.parse(all[k]).exp < Date.now()) p.deleteProperty(k); });
 }
 
 function rateLimit_() {

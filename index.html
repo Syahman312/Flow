@@ -9,7 +9,7 @@ if(location.protocol==='http:'&&!/^(localhost|127\.|192\.168\.)/.test(location.h
 <meta name="description" content="Flow is a private planner for working ACCA students: daily schedule, study tracker, month-end close checklist and habit streaks, synced with Google Calendar.">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -167,6 +167,8 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
 .scrim.open{opacity:1;pointer-events:auto}
+#gate{position:fixed;inset:0;z-index:60;background:#0b0b0c;display:flex;align-items:center;justify-content:center;padding:24px}
+.gate-box{max-width:340px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}.gate-box img{border-radius:16px}.gate-box h1{margin:0;font-size:24px}#gateBtn{min-height:44px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:#0b0b0c;border-top:1px solid var(--line);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);padding:8px 0 calc(20px + var(--safeB))}
 .sheet.open{transform:none}
 .sheet .wrap{max-width:640px}
@@ -340,7 +342,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 'use strict';
 try{if(localStorage.getItem('flow.sideOff'))document.body.classList.add('side-off')}catch(e){}
 /* ================================================================ basics */
-const APP_VERSION='2.15.1';
+const APP_VERSION='2.16.0';
 const APP_TITLE='Flow — Today, Plan, Study, Close & Habits';
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -387,6 +389,8 @@ let LOGS=LS.get('flow2.log',[]);
 // clean up tombstones left by older versions for records that never reached the server
 if(!(CONN.url&&CONN.key))COLS.forEach(c=>Object.values(DB[c]).forEach(r=>{if(r.deleted&&!r._pid){delete DB[c][r.id];delete META.queue[c+':'+r.id]}}));
 let persistT;
+// erase local data; stub persist first so the pagehide save can't write it back
+function wipeDevice(){persist=()=>{};['flow2.db','flow2.meta'].forEach(k=>localStorage.removeItem(k));location.reload()}
 function persist(now){clearTimeout(persistT);const f=()=>{LS.set('flow2.db',DB);LS.set('flow2.meta',META)};now?f():persistT=setTimeout(f,250)}
 window.addEventListener('pagehide',()=>persist(true));
 
@@ -447,7 +451,7 @@ async function api(action,payload={},timeout=90000){
     if(!r.ok)throw new Error('Server replied '+r.status);
     const text=await r.text();let j;
     try{j=JSON.parse(text)}catch(e){throw new Error(/<html/i.test(text)?'Got a Google page instead of data — set the deployment\'s "Who has access" to Anyone':'Unreadable reply from server')}
-    if(!j.ok)throw new Error(j.error||'Unknown server error');
+    if(!j.ok){if(/^Signed out/.test(j.error)&&CONN.key){CONN.key='';LS.set('flow2.conn',CONN);gate()}throw new Error(j.error||'Unknown server error')}
     return j;
   }catch(e){
     if(e.name==='AbortError')throw new Error('Timed out — Google took too long to answer');
@@ -1519,6 +1523,7 @@ async function settingsSheet(){
   <h3>Connection</h3>
   <label class="f"><span>Web App URL</span><input id="s_url" value="${esc(CONN.url)}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off" spellcheck="false"></label>
   <label class="f"><span>App key</span><div class="pw"><input id="s_key" type="password" value="${esc(CONN.key)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="flow_…"><button type="button" class="icon-btn" data-a="toggleKey" aria-label="Show app key" aria-pressed="false" aria-controls="s_key">${EYE}</button></div></label>
+  <div class="btns" style="margin:4px 0 10px">${CONN.email?`<span class="small muted" style="align-self:center">${CONN.key?'Signed in as':'Signed out:'} <b>${esc(CONN.email)}</b></span><button class="btn sm" data-a="signOut">Sign out</button>`:`<span class="small muted" style="align-self:center">Or, if your bridge uses Google sign-in:</span><button class="btn sm" data-a="signIn">Sign in with Google</button>`}</div>
   <label class="f"><span>This device's name (shows in logs)</span><input id="s_dev" value="${esc(deviceName())}" maxlength="40"></label>
   <div class="btns" style="margin-top:12px"><button class="btn pri" data-a="saveConn">Save & connect</button><button class="btn" data-a="diag">Run checks</button></div>
   <div id="diagOut">${UI.diag||''}</div>
@@ -1793,7 +1798,11 @@ const A={
   exportLogs:()=>download(`flow-logs-${todayS()}.txt`,LOGS.map(l=>`${new Date(l.t).toISOString()}\t${l.level}\t${l.area}\t${l.msg}\t${l.detail||''}`).join('\n'),'text/plain'),
   clearLogs:()=>{LOGS=[];LS.set('flow2.log',LOGS);settingsSheet()},
   notifPerm:async()=>{if(!('Notification'in window)){toast('This browser has no notifications — on iPhone, add Flow to your Home Screen first');return}const p=await Notification.requestPermission();toast(p==='granted'?'🔔 Timer alerts on':'Notifications not allowed')},
-  resetDevice:async()=>{if(!confirm(`Erase Flow data on this device?${pending()?`\n\n⚠️ ${pending()} change(s) haven't synced and will be lost.`:''}\n\nYour Google Sheet and Drive backups are not touched.`))return;await snapshot('before reset');['flow2.db','flow2.meta'].forEach(k=>localStorage.removeItem(k));location.reload()},
+  gateClose:()=>{$('#gate')?.remove()},
+  signIn:()=>{const url=val('s_url');if(!URL_RE.test(url)){toast('Add the Web App URL first',3500);return}CONN.url=url;LS.set('flow2.conn',CONN);closeSheet();gate(true)},
+  signOut:()=>{if(!confirm(`Sign out and erase Flow data on this device?${pending()?`\n\n⚠️ ${pending()} change(s) haven't synced and will be lost.`:''}\n\nYour Google Sheet is not touched.`))return;
+    CONN.key='';LS.set('flow2.conn',CONN);wipeDevice()},
+  resetDevice:async()=>{if(!confirm(`Erase Flow data on this device?${pending()?`\n\n⚠️ ${pending()} change(s) haven't synced and will be lost.`:''}\n\nYour Google Sheet and Drive backups are not touched.`))return;await snapshot('before reset');wipeDevice()},
 };
 
 /* ================================================================ events */
@@ -1867,9 +1876,31 @@ $('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
   if(matchMedia('(pointer:coarse)').matches&&!META.swipeTip)setTimeout(()=>{toast('Tip: swipe left or right to switch tabs',3500);META.swipeTip=1;persist()},1800);
 })();
 
+/* ================================================================ Google sign-in gate */
+// Shown when this device signed in with Google before (or asked to) and has no live session.
+// Local data and queued changes stay; sync resumes after sign-in.
+async function gate(force){
+  if(!force&&!(CONN.email&&!CONN.key))return;
+  let g=$('#gate');if(!g){g=document.createElement('div');g.id='gate';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');g.setAttribute('aria-labelledby','gateT');document.body.appendChild(g)}
+  const msg=t=>{const m=$('#gateMsg');if(m)m.textContent=t};
+  g.innerHTML=`<div class="gate-box"><img src="icon-192.png" alt="" width="64" height="64"><h1 id="gateT">Sign in to Flow</h1>
+    <p class="small muted">Use the Google account your team owner added to Members.</p><div id="gateBtn"></div><p id="gateMsg" class="small" role="status" aria-live="polite"></p>
+    ${pending()?`<p class="tiny muted">${pending()} change(s) on this device will sync after you sign in.</p>`:''}</div>`;
+  if(!navigator.onLine){msg('You are offline — connect to sign in.');addEventListener('online',()=>gate(force),{once:true});return}
+  try{
+    const {clientId}=await api('auth');if(!clientId)throw new Error('This bridge has no Google sign-in. Use the app key in Settings.');
+    if(!window.google?.accounts?.id)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=()=>no(new Error('Could not load Google sign-in'));document.head.appendChild(s)});
+    google.accounts.id.initialize({client_id:clientId,callback:async({credential})=>{msg('Checking membership…');
+      try{const r=await api('signin',{idToken:credential});CONN.key=r.session;CONN.email=r.email;LS.set('flow2.conn',CONN);g.remove();META.lastErr='';META.lastFull=0;toast('✅ Signed in as '+r.email);log('info','sync','Signed in as '+r.email);sync({full:true})}
+      catch(e){msg(e.message)}}});
+    google.accounts.id.renderButton($('#gateBtn'),{theme:'filled_black',size:'large',shape:'pill',text:'signin_with'});
+  }catch(e){msg(e.message)}
+  if(force)g.insertAdjacentHTML('beforeend','<button class="btn sm" data-a="gateClose" style="position:absolute;top:calc(12px + var(--safeT,0px));right:12px">Close</button>');
+}
+
 /* ================================================================ boot */
 {const qt=new URLSearchParams(location.search).get('tab');if(VIEWS[qt])META.tab=qt}
-render();
+render();gate();
 /* Quick add from the Dashboard: ?add=<text> is read like the quick-add box, confirmed, then removed from the address */
 {const qs=new URLSearchParams(location.search),qa=qs.get('add');
   if(qa!==null){qs.delete('add');try{history.replaceState(history.state,'',location.pathname+(qs.toString()?'?'+qs:'')+location.hash)}catch(e){}
