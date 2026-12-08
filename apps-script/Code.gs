@@ -14,12 +14,13 @@
  *
  * v2.2.0: subjects keep Type / Icon / Hours per Week, study log keeps Note,
  *         synced settings are stored in pieces so they can grow past 8.5 KB.
+ * v2.3.1: sign-in lasts 180 days from last use (was 30 days from sign-in); refused sessions are logged.
  * v2.3.0: optional Google sign-in. Add script property CLIENT_ID (an OAuth web client ID)
  *         and only emails listed on the "Members" tab can use the app; the app key stops working.
  */
 
-var VERSION = '2.3.0';
-var MEMBERS_TAB = 'Members', SESSION_DAYS = 30;
+var VERSION = '2.3.1';
+var MEMBERS_TAB = 'Members', SESSION_DAYS = 180;   // sliding: each day the app is used pushes this out again
 var BACKUPS_TO_KEEP = 30;
 var MAX_LOG_ROWS = 5000;
 
@@ -658,11 +659,15 @@ function checkKey_(key) {
   var bad = Number(cache.get('badkeys') || 0);
   if (bad >= 10) throw new Error('Too many wrong keys. Locked for 10 minutes.');
   if (props_().getProperty('CLIENT_ID')) {   // sign-in mode: key is a session from signin_()
-    var s = key && JSON.parse(props_().getProperty('sess_' + digest_(String(key))) || 'null');
-    if (!s || s.exp < Date.now() || !isMember_(s.email)) {
+    var sk = 'sess_' + digest_(String(key || '')), s = key && JSON.parse(props_().getProperty(sk) || 'null');
+    var why = !s ? 'unknown session' : s.exp < Date.now() ? 'session expired' : !isMember_(s.email) ? 'not on Members' : '';
+    if (why) {
       if (!s) cache.put('badkeys', String(bad + 1), 600);
+      logRow_('warn', 'security', 'Signed out ' + (s ? s.email : '') + ': ' + why, '', 'bridge');
       throw new Error('Signed out — sign in with Google again');
     }
+    var full = Date.now() + SESSION_DAYS * 864e5;
+    if (full - s.exp > 864e5) { s.exp = full; props_().setProperty(sk, JSON.stringify(s)); }   // renew at most once a day
     return;
   }
   var real = props_().getProperty('APP_KEY');
