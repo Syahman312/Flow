@@ -159,7 +159,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 .conf .c1.on{background:var(--bad)}.conf .c2.on{background:var(--close)}.conf .c3.on{background:var(--habit)}.conf .c0.on{background:var(--faint)}
 /* tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(10,10,11,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:var(--safeB)}
-.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);padding:0 4px}
+.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr);padding:0 4px}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;min-height:56px;color:var(--faint);font-size:11px;font-weight:600}
 .tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-selected=true]{color:var(--acc)}
@@ -330,6 +330,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
   <button role="tab" data-a="tab" data-tab="study" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5z"/><path d="M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5M22 8v6"/></svg><span class="tl-l">Study</span><kbd aria-hidden="true">3</kbd></button>
   <button role="tab" data-a="tab" data-tab="close" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12l2 2 4-4M9 17h6"/></svg><span class="tl-l">Close</span><kbd aria-hidden="true">4</kbd></button>
   <button role="tab" data-a="tab" data-tab="habits" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 16.6 12 21 12 21z"/></svg><span class="tl-l">Habits</span><kbd aria-hidden="true">5</kbd></button>
+  <button role="tab" data-a="tab" data-tab="goals" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span class="tl-l">Goals</span><kbd aria-hidden="true">6</kbd></button>
 </div><button class="side-extra" data-a="openReview"><span aria-hidden="true">📈</span><span class="tl-l">Weekly review</span><kbd aria-hidden="true">R</kbd></button></nav>
 
 <div class="scrim" id="scrim" data-a="closeSheet"></div>
@@ -342,7 +343,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 'use strict';
 try{if(localStorage.getItem('flow.sideOff'))document.body.classList.add('side-off')}catch(e){}
 /* ================================================================ basics */
-const APP_VERSION='2.16.0';
+const APP_VERSION='2.17.0';
 const APP_TITLE='Flow — Today, Plan, Study, Close & Habits';
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -1063,6 +1064,19 @@ function mocksHTML(p){const ms=mocksOf(p.id),k='mk'+p.id,all_=UI.more&&UI.more[k
   return h}
 
 /* ACCA exam attempts & journey: real sittings per paper, linked to the subject by paper code */
+/* ---------- goals: short term (weeks) vs long term (months/years), kept in synced prefs */
+const GOALS=()=>Array.isArray(META.prefs.goals)?META.prefs.goals:[];
+const GTERM={short:['⚡','Short term','this month or so'],long:['🏔','Long term','months to years']};
+function goalRow(g){const od=!g.done&&g.due&&g.due<todayS();
+  return `<div class="row task ${g.done?'done':''} ${od?'overdue':''}" data-a="goalSheet" data-id="${esc(g.id)}">
+    <button class="check-wrap" data-a="toggleGoal" data-id="${esc(g.id)}" aria-label="${g.done?'Mark not achieved':'Mark achieved'}: ${esc(g.title)}"><span class="check">${CHECK}</span></button>
+    <div class="grow"><div class="t-title">${esc(g.title)}</div><div class="meta">${g.due?`<span class="d">${g.done?'':'by '}${esc(fmtDate(g.due))}${od?' · overdue':g.done?'':' · '+dayDiff(g.due,todayS())+'d left'}</span>`:''}${g.why?`<span>${esc(g.why)}</span>`:''}</div></div></div>`}
+function vGoals(){const gs=GOALS(),won=gs.filter(g=>g.done).length;
+  const grp=k=>{const l=gs.filter(g=>g.term===k&&!g.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+    return `<h3 style="margin:12px 0 6px">${GTERM[k][0]} ${GTERM[k][1]} <span class="tiny muted">${GTERM[k][2]}</span></h3>${l.length?`<div class="list">${l.map(goalRow).join('')}</div>`:`<div class="card muted small">No ${GTERM[k][1].toLowerCase()} goals yet.</div>`}`};
+  return `<section aria-labelledby="h-goals"><h2 id="h-goals">🎯 What you want to achieve<button class="act" data-a="goalSheet">+ Add</button></h2>${grp('short')}${grp('long')}
+    ${!won?'':UI.more&&UI.more.goalsWon?`<h3 style="margin:12px 0 6px">🏆 Achieved</h3><div class="list">${gs.filter(g=>g.done).map(goalRow).join('')}</div>`:`<p class="tiny muted" style="margin-top:8px">🏆 ${won} achieved · <button class="act" style="color:var(--acc)" data-a="showMore" data-k="goalsWon">Show</button></p>`}</section>`}
+
 const ATT=()=>Array.isArray(META.prefs.attempts)?META.prefs.attempts:[];
 const SIT_M={'03':'Mar','06':'Jun','09':'Sep','12':'Dec'};
 const sitL=s=>(SIT_M[s.slice(5,7)]||'')+' '+s.slice(0,4);
@@ -1342,7 +1356,7 @@ function xhAt(rect,cx,cy){const c=CH[rect.dataset.ch];if(!c)return;const svg=rec
   addEventListener('scroll',()=>{if(ctip.classList.contains('on'))tipHide()},{passive:true})})();
 
 /* ================================================================ render */
-const VIEWS={today:['Today',vToday],plan:['Plan',vPlan],study:['Study',vStudy],close:['Close',vClose],habits:['Habits',vHabits],review:['Weekly review',vReview]};
+const VIEWS={today:['Today',vToday],plan:['Plan',vPlan],study:['Study',vStudy],close:['Close',vClose],habits:['Habits',vHabits],goals:['Goals',vGoals],review:['Weekly review',vReview]};
 let lastRender=0;
 function render(soft){
   const tab=VIEWS[META.tab]?META.tab:'today';
@@ -1362,12 +1376,12 @@ function openSheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.ad
 function closeSheet(){$('#sheet').classList.remove('open');$('#scrim').classList.remove('open');UI.sheet=null}
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeSheet();return}
-  // shortcuts for keyboards (PC, iPad, Android tablets): 1–5 switch tabs, N adds, / jumps to quick add
+  // shortcuts for keyboards (PC, iPad, Android tablets): 1–6 switch tabs, N adds, / jumps to quick add
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   const el=document.activeElement;if(el&&(/INPUT|TEXTAREA|SELECT/.test(el.tagName)||el.isContentEditable))return;
   if($('#sheet').classList.contains('open'))return;
-  const tabs=['today','plan','study','close','habits'];
-  if(/^[1-5]$/.test(e.key)){e.preventDefault();A.tab({tab:tabs[+e.key-1]})}
+  const tabs=['today','plan','study','close','habits','goals'];
+  if(/^[1-6]$/.test(e.key)){e.preventDefault();A.tab({tab:tabs[+e.key-1]})}
   else if(e.key==='n'||e.key==='N'){e.preventDefault();A.fab()}
   else if(e.key==='r'||e.key==='R'){e.preventDefault();A.openReview()}
   else if(e.key==='['){e.preventDefault();A.sideToggle()}
@@ -1637,6 +1651,17 @@ const A={
     if(ATT().some(x=>x.code===d.code&&x.sitting===sit&&x.id!==d.id)){toast(`${sitL(sit)} is already logged for ${d.code}`);return}
     const a={id:d.id||uid(),code:d.code,sitting:sit,mark,result:res,note:val('at_note')};
     upsertAttempt(d.code,a);closeSheet();buzz(8);render();toast(res==='Pass'?`🎉 ${d.code} passed — ${journeyStats().done}/13 done`:res==='Fail'?`${d.code} ${sitL(sit)} logged — you've got this next time`:'Logged')},
+  goalSheet:d=>{const g=GOALS().find(x=>x.id===d.id)||{};
+    openSheet(`<h2 class="st" id="sheetTitle">${g.id?'Edit goal':'New goal'}</h2>
+    <label class="f"><span>What do you want to achieve?</span><input id="g_t" maxlength="120" value="${esc(g.title||'')}" placeholder="e.g. Pass SBR in March, or become a CA by 2028" autofocus></label>
+    <label class="f"><span>Term</span>${segBtns('gterm',['Short term','Long term'],g.term==='long'?'Long term':'Short term')}</label>
+    <div class="grid2"><label class="f"><span>Target date</span><input id="g_due" type="date" value="${esc(g.due||'')}"></label><label class="f"><span>Why it matters</span><input id="g_why" maxlength="80" value="${esc(g.why||'')}" placeholder="optional"></label></div>
+    <div class="foot">${g.id?`<button class="btn bad" data-a="delGoal" data-id="${esc(g.id)}">Delete</button>`:''}<button class="btn pri" data-a="saveGoal" data-id="${esc(g.id||'')}">Save</button></div>`)},
+  saveGoal:d=>{const title=val('g_t');if(!title){toast('Add what you want to achieve');return}
+    const old=GOALS().find(x=>x.id===d.id)||{},g=Object.assign({},old,{id:old.id||uid(),title,term:segVal('gterm')==='Long term'?'long':'short',due:val('g_due'),why:val('g_why'),done:!!old.done});
+    META.prefs.goals=GOALS().filter(x=>x.id!==g.id).concat(g);savePrefs();closeSheet();render();toast(old.id?'Goal saved':'🎯 Goal added')},
+  toggleGoal:d=>{const g=GOALS().find(x=>x.id===d.id);if(!g)return;g.done=!g.done;g.doneAt=g.done?todayS():'';savePrefs();buzz(8);render();if(g.done)toast('🏆 Goal achieved!')},
+  delGoal:d=>{if(!confirm('Delete this goal?'))return;META.prefs.goals=GOALS().filter(x=>x.id!==d.id);savePrefs();closeSheet();render()},
   delAtt:d=>{if(!confirm('Delete this sitting?'))return;META.prefs.attempts=ATT().filter(x=>x.id!==d.id);savePrefs();
     const p=accaSubj(d.code);if(p&&p.status==='Passed'&&!attOf(d.code).some(x=>x.result==='Pass')){p.status='Studying';put('papers',p,{silent:true})}closeSheet();render()},
   reviewSheet:d=>{const x=DB.topics[d.id];if(!x)return;const p=paperOf(x.paper);
@@ -1693,7 +1718,7 @@ const A={
     setAttended(c,date,true,'(make-up)');render();pastSheet(d.id);toast(`🎓 ${hrs(clsMins(c))} make-up class logged`)},
   tab:d=>{META.tab=d.tab;persist();render();scrollTo(0,0);$('#view').focus({preventScroll:true})},
   settings:()=>settingsSheet(),closeSheet,
-  fab:()=>{const tb=META.tab;if(tb==='study')all('papers').length?logSheet():paperSheet();else if(tb==='close')closeItemSheet();else if(tb==='habits')habitSheet();else taskSheet({date:tb==='plan'?UI.planDay:todayS()})},
+  fab:()=>{const tb=META.tab;if(tb==='study')all('papers').length?logSheet():paperSheet();else if(tb==='close')closeItemSheet();else if(tb==='habits')habitSheet();else if(tb==='goals')A.goalSheet({});else taskSheet({date:tb==='plan'?UI.planDay:todayS()})},
   newTask:d=>taskSheet({date:d.date}),editTask:d=>taskSheet(Object.assign({},DB.tasks[d.id])),
   saveTask:d=>saveTask(d.id),delTask:d=>{if(confirm('Delete this task?')){closeSheet();remove('tasks',d.id);toast('Deleted')}},
   toggleTask:(d,el)=>toggleTask(d.id,el),
@@ -1830,7 +1855,7 @@ $('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
 
 /* ================================================================ swipe between tabs (touch screens) */
 (()=>{
-  const ORDER=['today','plan','study','close','habits'],view=$('#view');
+  const ORDER=['today','plan','study','close','habits','goals'],view=$('#view');
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   let sx=0,sy=0,dx=0,mode='off',busy=false,trail=[];
   // don't steal swipes from things that scroll sideways themselves (e.g. the habit history grid)
