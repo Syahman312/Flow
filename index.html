@@ -181,8 +181,10 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 .gmini .gbar{height:4px;margin-top:5px}.gfilter{margin:0 0 6px}.gfilter .chip.on{border-color:var(--gc,var(--acc));color:var(--text);background:color-mix(in srgb,var(--gc,var(--acc)) 22%,var(--card2))}
 .gkr{border-bottom:1px solid var(--line)}.gkr .row{border-bottom:0}.gkr .chart{padding:0 12px 10px}.gstep{display:flex;gap:6px}
 .gv-h{display:flex;gap:16px;align-items:center;margin-bottom:8px}
-#sheet .isub,#sheet .ihab,#sheet .iman,#sheet .iauto{display:none}
-#sheet:has([data-seg=isrc] [data-v="Study hours"].on) :is(.isub,.iauto),#sheet:has([data-seg=isrc] [data-v="Habit days"].on) :is(.ihab,.iauto),#sheet:has([data-seg=isrc] [data-v="Manual"].on) .iman{display:block}
+#sheet .isub,#sheet .ihab,#sheet .iman,#sheet .iauto,#sheet .inow{display:none}
+#sheet:has(#i_src option[value=study]:checked) :is(.isub,.iauto),#sheet:has(#i_src option[value=habit]:checked) :is(.ihab,.iauto),#sheet:has(#i_src option[value=manual]:checked) .iman,
+#sheet:has(#i_src :is([value=topics],[value=pass]):checked) :is(.isub,.inow),#sheet:has(#i_src option[value=papers]:checked) .inow{display:block}
+#sheet:has(#i_src option[value=pass]:checked) .itg{display:none}
 #sheet:has([data-seg=ikind] [data-v="Step"].on) .inum,#sheet:has([data-seg=gterm] [data-v="Long term"].on) .g-par{display:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:#0b0b0c;border-top:1px solid var(--line);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);padding:8px 0 calc(20px + var(--safeB))}
 .sheet.open{transform:none}
@@ -358,7 +360,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 'use strict';
 try{if(localStorage.getItem('flow.sideOff'))document.body.classList.add('side-off')}catch(e){}
 /* ================================================================ basics */
-const APP_VERSION='2.18.0';
+const APP_VERSION='2.19.0';
 const APP_TITLE='Flow — Today, Plan, Study, Close & Habits';
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -1054,7 +1056,7 @@ function subjCard(p){
   let h=`<div class="card"><div class="split" data-a="openPaper" data-id="${esc(p.id)}" style="cursor:pointer" role="button" aria-expanded="${open}"><div><h3>${subjIcon(p)}${esc(p.code)}${p.title&&p.title!==p.code?` <span class="muted" style="font-weight:500">${esc(p.title)}</span>`:''}</h3><div class="meta">${k!=='ACCA'?`<span class="tag">${esc(K.label)}</span>`:''}<span class="tag ${isDoneSubj(p)?'good':p.status==='Exam booked'?'warn':''}">${esc(p.status||'Planned')}</span>${p.exam?`<span>${fmtDate(p.exam)}${p.exam>=t?' · '+dayDiff(p.exam,t)+'d':''}</span>`:''}${p.score!=null&&p.score!==''?`<span>Score ${esc(p.score)}</span>`:''}</div></div><span class="muted">${open?'▾':'▸'}</span></div>
     <div class="grid2" style="margin-top:10px">${cells.join('')}</div>`;
   if(open){h+=`<div style="margin-top:12px">${tp.length?confBar(tp)+`<div class="list">${tp.map(x=>`<div class="row" style="cursor:default"><div class="grow small">${esc(x.title)}</div><div class="conf" role="group" aria-label="Confidence for ${esc(x.title)}">${['–','1','2','3'].map((l,i)=>`<button class="c${i} ${(+x.conf||0)===i?'on':''}" data-a="conf" data-id="${esc(x.id)}" data-v="${i}" aria-label="${['Not started','Weak','OK','Strong'][i]}" aria-pressed="${(+x.conf||0)===i}">${l}</button>`).join('')}</div><button class="icon-btn" style="width:36px;height:36px" data-a="delTopic" data-id="${esc(x.id)}" aria-label="Delete topic ${esc(x.title)}">×</button></div>`).join('')}</div><p class="tiny muted">– not started · 1 weak · 2 OK · 3 strong</p>`:`<p class="small muted">${K.exam?'Add syllabus areas to track readiness.':'Add topics, chapters or milestones to track progress.'}</p>`}
-    ${planHTML(p)}${K.exam?mocksHTML(p):''}${k==='ACCA'?attemptsHTML(p):''}
+    ${subjGoalsHTML(p)}${planHTML(p)}${K.exam?mocksHTML(p):''}${k==='ACCA'?attemptsHTML(p):''}
     <div class="btns" style="margin-top:14px"><button class="btn sm pri" data-a="studyNow" data-id="${esc(p.id)}">▶ Focus</button><button class="btn sm" data-a="logStudy" data-id="${esc(p.id)}">+ Log time</button><button class="btn sm" data-a="addTopics" data-id="${esc(p.id)}">+ Topics</button><button class="btn sm" data-a="blockStudy" data-id="${esc(p.id)}">📅 Block</button><button class="btn sm" data-a="editPaper" data-id="${esc(p.id)}">Edit</button></div></div>`}
   return h+'</div>'}
 
@@ -1089,6 +1091,8 @@ const GAREA={career:['💼','Career','#338ced'],exam:['🎓','Exam','#d28e05'],h
 const gArea=g=>GAREA[g.area]||GAREA.personal;
 const gKids=g=>GOALS().filter(x=>x.parent===g.id);
 const itemCur=(g,it,to)=>it.kind!=='num'?(it.done?1:0):it.src==='study'?studyMins(it.ref||null,g.start||null,to||null)/60
+  :it.src==='topics'?subjTopics(it.ref).filter(x=>+x.conf>=3).length:it.src==='papers'?journeyStats().done
+  :it.src==='pass'?(paperOf(it.ref)&&isDoneSubj(paperOf(it.ref))?1:0)
   :it.src==='habit'?all('habitLog').filter(r=>r.habit===it.ref&&r.done&&(!g.start||r.date>=g.start)&&(!to||r.date<=to)).length:(+it.val||0);
 const itemPct=(g,it)=>it.kind!=='num'?(it.done?1:0):clamp(itemCur(g,it)/(+it.target||1),0,1);
 // share of the goal's time already used (null without both dates)
@@ -1098,7 +1102,8 @@ const gTime=g=>g.start&&g.due&&g.due>g.start?clamp(dayDiff(todayS(),g.start)/day
 function goalPct(g){if(g.done)return 1;const parts=(g.items||[]).map(it=>itemPct(g,it)).concat(gKids(g).map(goalPct));return parts.length?parts.reduce((a,b)=>a+b,0)/parts.length:0}
 const goalPace=g=>{const t=gTime(g);return g.done||t==null||!((g.items||[]).length||gKids(g).length)?null:ahead(goalPct(g),t)?'on':'behind'};
 const paceTag=p=>p?`<span class="gpace ${p}">${p==='on'?'On track':'Behind'}</span>`:'';
-const fmtN=(v,it)=>it.src==='study'?(Math.round(v*10)/10)+'h':it.src==='habit'?Math.round(v)+'d':(Math.round(v*100)/100)+(it.unit?' '+it.unit:'');
+const GSRC={manual:'Manual (+ / −)',study:'Study hours (study log)',topics:'Topics marked strong',pass:'Subject passed / exempt',papers:'ACCA exams passed (of 13)',habit:'Habit days'};
+const fmtN=(v,it)=>it.src==='pass'?(v>=1?'Passed':'Not yet'):it.src==='topics'?Math.round(v)+' topics':it.src==='papers'?Math.round(v)+' papers':it.src==='study'?(Math.round(v*10)/10)+'h':it.src==='habit'?Math.round(v)+'d':(Math.round(v*100)/100)+(it.unit?' '+it.unit:'');
 const gDue=g=>g.due?`<span class="d">${g.done?'':'by '}${esc(fmtDate(g.due))}${!g.done?(g.due<todayS()?' · overdue':' · '+dayDiff(g.due,todayS())+'d left'):''}</span>`:'';
 
 function goalMini(g){const p=goalPct(g),a=gArea(g);
@@ -1140,7 +1145,7 @@ function paceChart(g,it){if(it.kind!=='num'||it.src==='manual'||!g.start)return 
 function itemRow(g,it){const id=`data-g="${esc(g.id)}" data-i="${esc(it.id)}"`;
   if(it.kind!=='num')return `<div class="row task ${it.done?'done':''}" data-a="itemSheet" ${id}><button class="check-wrap" data-a="toggleItem" ${id} aria-label="${it.done?'Mark not done':'Mark done'}: ${esc(it.t)}"><span class="check">${CHECK}</span></button><div class="grow"><div class="t-title">${esc(it.t)}</div><div class="meta"><span>Step</span></div></div></div>`;
   const c=itemCur(g,it),p=itemPct(g,it),tf=gTime(g),pc=tf==null?'':ahead(p,tf)?'on':'behind';
-  return `<div class="gkr"><div class="row" data-a="itemSheet" ${id}><div class="grow"><div class="t-title">${esc(it.t)}</div><div class="meta"><span>${fmtN(c,it)} of ${fmtN(+it.target||0,it)}</span><span>${it.src==='study'?'auto · study log':it.src==='habit'?'auto · habit days':'manual'}</span>${paceTag(pc)}</div>
+  return `<div class="gkr"><div class="row" data-a="itemSheet" ${id}><div class="grow"><div class="t-title">${esc(it.t)}</div><div class="meta"><span>${it.src==='pass'?fmtN(c,it):`${fmtN(c,it)} of ${fmtN(+it.target||0,it)}`}${it.ref&&paperOf(it.ref)?' · '+esc(paperOf(it.ref).code||''):''}</span><span>${it.src==='manual'?'manual':'auto · '+esc(GSRC[it.src]||'').toLowerCase()}</span>${paceTag(pc)}</div>
     <div class="gbar ${pc}" aria-hidden="true"><i style="width:${Math.round(p*100)}%"></i>${tf!=null?`<b style="left:${Math.round(tf*100)}%" title="Where you should be today"></b>`:''}</div></div>
     ${it.src==='manual'?`<div class="gstep"><button class="icon-btn" data-a="bumpItem" data-n="-1" ${id} aria-label="Decrease ${esc(it.t)}">−</button><button class="icon-btn" data-a="bumpItem" data-n="1" ${id} aria-label="Increase ${esc(it.t)}">+</button></div>`:`<span class="small muted">${Math.round(p*100)}%</span>`}</div>${paceChart(g,it)}</div>`}
 function goalView(id){const g=goalOf(id);if(!g){closeSheet();return}const a=gArea(g),p=goalPct(g),tf=gTime(g),kids=gKids(g),par=g.parent&&goalOf(g.parent);
@@ -1153,6 +1158,9 @@ function goalView(id){const g=goalOf(id);if(!g){closeSheet();return}const a=gAre
     <div class="foot"><button class="btn" data-a="goalSheet" data-id="${esc(g.id)}">Edit</button><button class="btn pri" data-a="toggleGoal" data-id="${esc(g.id)}" data-view="1">${g.done?'Mark not achieved':'🏆 Mark achieved'}</button></div>`);
   UI.gOpen=g.id}
 
+// Study tab: goals whose key results count this subject
+function subjGoalsHTML(p){const gs=GOALS().filter(g=>!g.done&&(g.items||[]).some(it=>it.kind==='num'&&it.ref===p.id));
+  return gs.length?`<h3 style="margin:14px 0 6px">🎯 Goals this feeds</h3><div class="list">${gs.map(goalMini).join('')}</div>`:''}
 // weekly review: did this week move your goals?
 function goalsReviewHTML(from,to){const act=GOALS().filter(g=>!g.done||(g.doneAt>=from&&g.doneAt<=to));if(!act.length)return '';
   return `<section aria-labelledby="h-rg"><h2 id="h-rg">🎯 Goals<button class="act" data-a="tab" data-tab="goals">All →</button></h2><div class="list">${act.map(g=>{const a=gArea(g),p=goalPct(g);
@@ -1756,24 +1764,25 @@ const A={
   toggleGoal:d=>{const g=goalOf(d.id);if(!g)return;g.done=!g.done;g.doneAt=g.done?todayS():'';savePrefs();buzz(8);render();if(d.view||UI.gOpen&&$('#sheet').classList.contains('open'))goalView(d.view?g.id:UI.gOpen);if(g.done)toast('🏆 Goal achieved!')},
   delGoal:d=>{if(!confirm('Delete this goal? Its short-term goals stay, unlinked.'))return;META.prefs.goals=GOALS().filter(x=>x.id!==d.id).map(x=>x.parent===d.id?Object.assign(x,{parent:''}):x);savePrefs();closeSheet();render()},
   itemSheet:d=>{const g=goalOf(d.g);if(!g)return;const it=(g.items||[]).find(x=>x.id===d.i)||{kind:d.kind||'num',src:'manual'};
-    const subs=all('papers').filter(p=>!isDoneSubj(p)),hb=activeHabits(),SRC={manual:'Manual',study:'Study hours',habit:'Habit days'};
+    const subs=all('papers').filter(p=>!isDoneSubj(p)||p.id===it.ref),hb=activeHabits();
     openSheet(`<h2 class="st" id="sheetTitle">${it.id?'Edit':'Add'} ${it.kind==='num'?'key result':'step'} · <span class="muted">${esc(g.title)}</span></h2>
     <label class="f"><span>Type</span>${segBtns('ikind',['Key result','Step'],it.kind==='num'?'Key result':'Step')}</label>
     <label class="f"><span>Name</span><input id="i_t" maxlength="100" value="${esc(it.t||'')}" placeholder="e.g. Study 200 hours, Save RM5,000, Book the exam" autofocus></label>
-    <div class="inum"><label class="f"><span>Track it by</span>${segBtns('isrc',Object.values(SRC),SRC[it.src]||'Manual')}</label>
+    <div class="inum"><label class="f"><span>Track it by</span><select id="i_src">${Object.entries(GSRC).map(([k,l])=>`<option value="${k}" ${k===(it.src||'manual')?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="f isub"><span>Subject</span><select id="i_sub"><option value="">All subjects</option>${subs.map(p=>`<option value="${esc(p.id)}" ${p.id===it.ref?'selected':''}>${esc(p.code||p.title)}</option>`).join('')}</select></label>
       <label class="f ihab"><span>Habit</span>${hb.length?`<select id="i_hab">${hb.map(h=>`<option value="${esc(h.id)}" ${h.id===it.ref?'selected':''}>${esc((h.icon||'')+' '+h.title)}</option>`).join('')}</select>`:'<span class="small muted">Add a habit first in the Habits tab.</span>'}</label>
-      <p class="tiny muted iauto">Counted automatically from ${g.start?esc(fmtDate(g.start)):'the start'} (the goal's start date).</p>
-      <div class="grid2"><label class="f"><span>Target</span><input id="i_tg" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.target??'')}" placeholder="e.g. 200"></label>
+      <p class="tiny muted iauto">Counted automatically from ${g.start?esc(fmtDate(g.start)):'the start'} (the goal's start date).</p><p class="tiny muted inow">Updates by itself from your Study tab.</p>
+      <div class="grid2"><label class="f itg"><span>Target</span><input id="i_tg" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.target??'')}" placeholder="e.g. 200"></label>
       <label class="f iman"><span>Unit</span><input id="i_u" maxlength="12" value="${esc(it.unit||'')}" placeholder="RM, pages…"></label></div>
       <label class="f iman"><span>Current value</span><input id="i_v" type="number" inputmode="decimal" step="any" value="${esc(it.val??0)}"></label></div>
     <div class="foot"><button class="btn" data-a="goalView" data-id="${esc(g.id)}">Back</button>${it.id?`<button class="btn bad" data-a="delItem" data-g="${esc(g.id)}" data-i="${esc(it.id)}">Delete</button>`:''}<button class="btn pri" data-a="saveItem" data-g="${esc(g.id)}" data-i="${esc(it.id||'')}">Save</button></div>`)},
   saveItem:d=>{const g=goalOf(d.g);if(!g)return;const t=val('i_t');if(!t){toast('Give it a name');return}
-    const kind=segVal('ikind')==='Step'?'step':'num',src={'Study hours':'study','Habit days':'habit'}[segVal('isrc')]||'manual',tg=+val('i_tg');
+    const kind=segVal('ikind')==='Step'?'step':'num',src=GSRC[val('i_src')]?val('i_src'):'manual',tg=src==='pass'?1:+val('i_tg');
     if(kind==='num'&&!(tg>0)){toast('Set a target above 0');return}
+    if(kind==='num'&&(src==='topics'||src==='pass')&&!val('i_sub')){toast('Pick a subject');return}
     if(kind==='num'&&src==='habit'&&!val('i_hab')){toast('Pick a habit');return}
     g.items=g.items||[];const old=g.items.find(x=>x.id===d.i)||{id:uid(),done:false};
-    const it=Object.assign(old,{t,kind},kind==='num'?{src,target:tg,ref:src==='study'?val('i_sub'):src==='habit'?val('i_hab'):'',unit:src==='manual'?val('i_u'):'',val:src==='manual'?(+val('i_v')||0):0}:{});
+    const it=Object.assign(old,{t,kind},kind==='num'?{src,target:tg,ref:['study','topics','pass'].includes(src)?val('i_sub'):src==='habit'?val('i_hab'):'',unit:src==='manual'?val('i_u'):'',val:src==='manual'?(+val('i_v')||0):0}:{});
     if(!d.i)g.items.push(it);savePrefs();render();goalView(g.id)},
   delItem:d=>{const g=goalOf(d.g);if(!g||!confirm('Delete this?'))return;g.items=(g.items||[]).filter(x=>x.id!==d.i);savePrefs();render();goalView(g.id)},
   toggleItem:d=>{const g=goalOf(d.g),it=g&&(g.items||[]).find(x=>x.id===d.i);if(!it)return;it.done=!it.done;it.doneAt=it.done?todayS():'';buzz(8);savePrefs();render();goalView(g.id)},
