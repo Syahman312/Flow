@@ -254,14 +254,14 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 .tt-c b{font-size:11px;font-weight:700}.tt-c span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}.tt-c.ended{opacity:.45}
 @media(min-width:600px){.tt-grid{display:grid}.tt-list{display:none}}
 @media(hover:hover){.tt-c:hover{filter:brightness(1.15)}}
-.pw{position:relative}.pw input{padding-right:52px}.pw input[type=text]{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px}
+.pw{position:relative}.pw input{padding-right:52px}.pw input[type=text]{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px}
 .pw .icon-btn{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 .cd-n{min-width:52px;text-align:center;flex:none}.cd-n b{display:block;font-size:24px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums}.cd-n span{font-size:10.5px;color:var(--mute)}
 .cd-big{min-width:84px;text-align:center;flex:none}.cd-big b{display:block;font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}.cd-big span{font-size:11.5px;color:var(--mute)}
 .pdots{display:flex;gap:5px;align-items:center}.pdots i{width:9px;height:9px;border-radius:50%;background:var(--card2);border:1px solid var(--line)}.pdots i.on{background:var(--study);border-color:transparent}.pdots i.cur{border-color:var(--study);box-shadow:0 0 0 2px color-mix(in srgb,var(--study) 30%,transparent)}
 .wkdots{display:flex;gap:4px}.wkdots i{width:12px;height:12px;border-radius:4px;background:var(--card2);border:1px solid var(--line)}.wkdots i.on{background:var(--hc,var(--habit));border-color:transparent}
 /* touch screens: the content area only scrolls vertically, so sideways swipes always reach the tab-swipe handler */
-@media(pointer:coarse){#view{touch-action:pan-y pinch-zoom}}
+@media(pointer:coarse){#view{touch-action:pan-y pinch-zoom}.gfilter .chip{min-height:38px}.act[data-a=goalView]{padding:12px 0}[data-a=openHabit].split{min-height:40px}}
 /* mouse / trackpad */
 @media(hover:hover){
   .row[data-a]:hover,.list .row.task:hover{background:var(--card2)}
@@ -360,7 +360,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 'use strict';
 try{if(localStorage.getItem('flow.sideOff'))document.body.classList.add('side-off')}catch(e){}
 /* ================================================================ basics */
-const APP_VERSION='2.19.0';
+const APP_VERSION='2.19.1';
 const APP_TITLE='Flow — Today, Plan, Study, Close & Habits';
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
