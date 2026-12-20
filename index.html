@@ -360,7 +360,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 'use strict';
 try{if(localStorage.getItem('flow.sideOff'))document.body.classList.add('side-off')}catch(e){}
 /* ================================================================ basics */
-const APP_VERSION='2.19.1';
+const APP_VERSION='2.19.2';
 const APP_TITLE='Flow — Today, Plan, Study, Close & Habits';
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -1122,11 +1122,11 @@ function vGoals(){const gs=GOALS(),act=gs.filter(g=>!g.done),won=gs.length-act.l
   const pcs=act.map(goalPace),on=pcs.filter(x=>x==='on').length,bh=pcs.filter(x=>x==='behind').length;
   const avg=act.length?act.reduce((s,g)=>s+goalPct(g),0)/act.length:0;
   const used=Object.keys(GAREA).filter(k=>gs.some(g=>(g.area||'personal')===k));
-  let h=`<section aria-labelledby="h-goals"><h2 id="h-goals" class="sr">Goals</h2><div class="card hero">${ring(avg,84,8)}
+  let h=`<section class="span" aria-labelledby="h-goals"><h2 id="h-goals" class="sr">Goals</h2><div class="card hero">${ring(avg,84,8)}
     <div class="grow"><div class="big">${act.length?`${act.length} goal${act.length>1?'s':''} in progress`:'What do you want to achieve?'}</div>
     <div class="muted small">${act.length?'Average progress across active goals':'Add a long-term goal, then the short-term goals that get you there.'}</div>
     <div class="chips">${on?`<span class="chip"><span class="gdot on"></span>${on} on track</span>`:''}${bh?`<span class="chip"><span class="gdot behind"></span>${bh} behind</span>`:''}${won?`<span class="chip">🏆 ${won} achieved</span>`:''}</div></div></div></section>`;
-  if(used.length>1)h+=`<div class="chips gfilter" role="group" aria-label="Filter by area"><button class="chip ${!f?'on':''}" data-a="gArea" data-v="" aria-pressed="${!f}">All</button>${used.map(k=>`<button class="chip ${f===k?'on':''}" data-a="gArea" data-v="${k}" aria-pressed="${f===k}" style="--gc:${GAREA[k][2]}">${GAREA[k][0]} ${GAREA[k][1]}</button>`).join('')}</div>`;
+  if(used.length>1)h+=`<div class="chips gfilter span" role="group" aria-label="Filter by area"><button class="chip ${!f?'on':''}" data-a="gArea" data-v="" aria-pressed="${!f}">All</button>${used.map(k=>`<button class="chip ${f===k?'on':''}" data-a="gArea" data-v="${k}" aria-pressed="${f===k}" style="--gc:${GAREA[k][2]}">${GAREA[k][0]} ${GAREA[k][1]}</button>`).join('')}</div>`;
   const longs=gs.filter(g=>g.term==='long'&&show(g)).sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
   const ids=new Set(gs.filter(g=>g.term==='long').map(g=>g.id));
   const shorts=gs.filter(g=>g.term!=='long'&&!ids.has(g.parent)&&show(g)).sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
