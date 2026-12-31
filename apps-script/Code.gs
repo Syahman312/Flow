@@ -14,12 +14,14 @@
  *
  * v2.2.0: subjects keep Type / Icon / Hours per Week, study log keeps Note,
  *         synced settings are stored in pieces so they can grow past 8.5 KB.
+ * v2.4.0: Health & Life lists (Meals, Exercise, Body, Fasts, Money, Journal), task Cost (RM);
+ *         pull reports the bridge version so the app can tell you to update.
  * v2.3.1: sign-in lasts 180 days from last use (was 30 days from sign-in); refused sessions are logged.
  * v2.3.0: optional Google sign-in. Add script property CLIENT_ID (an OAuth web client ID)
  *         and only emails listed on the "Members" tab can use the app; the app key stops working.
  */
 
-var VERSION = '2.3.1';
+var VERSION = '2.4.0';
 var MEMBERS_TAB = 'Members', SESSION_DAYS = 180;   // sliding: each day the app is used pushes this out again
 var BACKUPS_TO_KEEP = 30;
 var MAX_LOG_ROWS = 5000;
@@ -31,7 +33,8 @@ var SCHEMA = {
     title: ['Task', 'text'], date: ['Date', 'date'], time: ['Time', 'time'], dur: ['Duration (min)', 'number'],
     done: ['Done', 'bool'], doneAt: ['Done At', 'datetime'], prio: ['Priority', 'text'], area: ['Area', 'text'],
     repeat: ['Repeat', 'text'], spawned: ['Repeat Spawned', 'bool'], paper: ['Paper ID', 'text'],
-    cal: ['Google Calendar', 'bool'], eid: ['Event ID', 'text'], top: ['Top 3', 'bool'], notes: ['Notes', 'text'] } },
+    cal: ['Google Calendar', 'bool'], eid: ['Event ID', 'text'], top: ['Top 3', 'bool'], notes: ['Notes', 'text'],
+    cost: ['Cost (RM)', 'number'] } },
   papers: { tab: 'ACCA Papers', fields: {
     code: ['Code', 'text'], title: ['Paper', 'text'], exam: ['Exam Date', 'date'], target: ['Target Hours', 'number'],
     status: ['Status', 'text'], score: ['Score', 'number'],
@@ -51,7 +54,23 @@ var SCHEMA = {
     icon: ['Icon', 'text'], title: ['Habit', 'text'], target: ['Days per Week', 'number'], color: ['Color', 'text'],
     order: ['Order', 'number'], archived: ['Archived', 'bool'] } },
   habitLog: { tab: 'Habit Log', fields: {
-    date: ['Date', 'date'], title: ['Entry', 'text'], habit: ['Habit ID', 'text'], done: ['Done', 'bool'] } }
+    date: ['Date', 'date'], title: ['Entry', 'text'], habit: ['Habit ID', 'text'], done: ['Done', 'bool'] } },
+  meals: { tab: 'Meals', fields: {
+    date: ['Date', 'date'], title: ['Food', 'text'], slot: ['Meal (b/l/d/s)', 'text'], kcal: ['Calories', 'number'],
+    p: ['Protein (g)', 'number'], c: ['Carbs (g)', 'number'], f: ['Fat (g)', 'number'] } },
+  workouts: { tab: 'Exercise', fields: {
+    date: ['Date', 'date'], title: ['Activity', 'text'], src: ['Source (manual/gym/watch)', 'text'], mins: ['Minutes', 'number'],
+    kcal: ['Calories', 'number'], watch: ['Also on Watch', 'bool'], sets: ['Sets (reps x kg)', 'text'],
+    steps: ['Steps', 'number'], sleep: ['Sleep (h)', 'number'], at: ['Synced At', 'number'] } },
+  body: { tab: 'Body', fields: {
+    date: ['Date', 'date'], weight: ['Weight (kg)', 'number'], waist: ['Waist (cm)', 'number'], chest: ['Chest (cm)', 'number'],
+    arm: ['Arm (cm)', 'number'], hip: ['Hip (cm)', 'number'] } },
+  fasts: { tab: 'Fasts', fields: {
+    start: ['Start', 'datetime'], end: ['End', 'datetime'], plan: ['Plan', 'text'] } },
+  money: { tab: 'Money', fields: {
+    date: ['Date', 'date'], title: ['Note', 'text'], amt: ['Amount (RM)', 'number'], cat: ['Category', 'text'], pot: ['Savings Pot ID', 'text'] } },
+  journal: { tab: 'Journal', fields: {
+    date: ['Date', 'date'], mood: ['Mood (1-5)', 'number'], grat: ['Grateful For', 'text'], note: ['Notes', 'text'] } }
 };
 var LOG_TAB = '_Log', DEL_TAB = '_Deleted';
 
@@ -208,7 +227,7 @@ function pull_(body) {
   Object.keys(SCHEMA).forEach(function (col) {
     data[col] = readTab_(ss, col).filter(function (r) { return full || (r.updated || 0) >= cutoff; });
   });
-  var out = { ok: true, full: full, data: data, tombstones: tombstonesSince_(full ? 0 : cutoff), serverTime: Date.now() };
+  var out = { ok: true, version: VERSION, full: full, data: data, tombstones: tombstonesSince_(full ? 0 : cutoff), serverTime: Date.now() };
   var prefs = getPrefs_();
   if (!body.prefsUpdated || prefs.updated > body.prefsUpdated) out.prefs = prefs;
   if (body.calFrom && body.calTo) {
