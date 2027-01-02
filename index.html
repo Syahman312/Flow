@@ -374,7 +374,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 'use strict';
 try{if(localStorage.getItem('flow.sideOff'))document.body.classList.add('side-off')}catch(e){}
 /* ================================================================ basics */
-const APP_VERSION='2.20.0';
+const APP_VERSION='2.20.1';
 const APP_TITLE='Flow — Today, Plan, Study, Close & Habits';
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -416,7 +416,9 @@ const DEFAULT_HOLIDAYS=[
 let DB=LS.get('flow2.db',{});COLS.forEach(c=>{if(!DB[c]||typeof DB[c]!=='object')DB[c]={}});
 let META=Object.assign({queue:{},fails:{},lastSync:0,lastFull:0,events:[],prefsDirty:false,timer:null,tab:'today',lastSnap:'',backoff:0,lastErr:''},LS.get('flow2.meta',{}));
 META.prefs=Object.assign({updated:0,name:'',holidays:DEFAULT_HOLIDAYS,calendars:[],calDefault:true},META.prefs||{});
-let CONN=LS.get('flow2.conn',{url:'',key:'',device:''});
+// Your bridge, so a new device only needs Google sign-in. Other bridges can still be set in Settings → Advanced.
+const DEFAULT_URL='https://script.google.com/macros/s/AKfycbzTHhTXmZBNdHM9oRN2yEN0TobFlHjdBvJ_f-XJZzXqhtJA-eiCe1UMpDYttEpG9_t-/exec';
+let CONN=LS.get('flow2.conn',{url:'',key:'',device:''});if(!CONN.url)CONN.url=DEFAULT_URL;
 let LOGS=LS.get('flow2.log',[]);
 // clean up tombstones left by older versions for records that never reached the server
 if(!(CONN.url&&CONN.key))COLS.forEach(c=>Object.values(DB[c]).forEach(r=>{if(r.deleted&&!r._pid){delete DB[c][r.id];delete META.queue[c+':'+r.id]}}));
@@ -1881,11 +1883,13 @@ async function settingsSheet(){
   openSheet(`<h2 class="st" id="sheetTitle">Settings</h2>
   <h3>You</h3><label class="f"><span>Name (for greetings)</span><input id="s_name" value="${esc(META.prefs.name||'')}" maxlength="40"></label>
   <h3>Connection</h3>
+  <div class="btns" style="margin:4px 0 10px">${CONN.email?`<span class="small muted" style="align-self:center">${CONN.key?'Signed in as':'Signed out:'} <b>${esc(CONN.email)}</b></span>${CONN.key?'<button class="btn sm" data-a="signOut">Sign out</button>':'<button class="btn sm pri" data-a="signIn">Sign in with Google</button>'}`:CONN.key?'<span class="small muted" style="align-self:center">Connected with an app key</span>':'<button class="btn pri" data-a="signIn">Sign in with Google</button>'}</div>
+  <details class="small"><summary class="muted">Advanced: another bridge or an app key</summary>
   <label class="f"><span>Web App URL</span><input id="s_url" value="${esc(CONN.url)}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off" spellcheck="false"></label>
   <label class="f"><span>App key</span><div class="pw"><input id="s_key" type="password" value="${esc(CONN.key)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="flow_…"><button type="button" class="icon-btn" data-a="toggleKey" aria-label="Show app key" aria-pressed="false" aria-controls="s_key">${EYE}</button></div></label>
-  <div class="btns" style="margin:4px 0 10px">${CONN.email?`<span class="small muted" style="align-self:center">${CONN.key?'Signed in as':'Signed out:'} <b>${esc(CONN.email)}</b></span><button class="btn sm" data-a="signOut">Sign out</button>`:`<span class="small muted" style="align-self:center">Or, if your bridge uses Google sign-in:</span><button class="btn sm" data-a="signIn">Sign in with Google</button>`}</div>
+  </details>
   <label class="f"><span>This device's name (shows in logs)</span><input id="s_dev" value="${esc(deviceName())}" maxlength="40"></label>
-  <div class="btns" style="margin-top:12px"><button class="btn pri" data-a="saveConn">Save & connect</button><button class="btn" data-a="diag">Run checks</button></div>
+  <div class="btns" style="margin-top:12px"><button class="btn" data-a="saveConn">Save</button><button class="btn" data-a="diag">Run checks</button></div>
   <div id="diagOut">${UI.diag||''}</div>
   <h3>Sync</h3>
   <p class="small muted">${connected()?`Last sync ${META.lastSync?ago(META.lastSync):'never'} · ${n} pending${META.lastErr?` · <span style="color:var(--bad)">${esc(META.lastErr)}</span>`:''}`:'Not connected — everything stays on this device until you connect.'}</p>
@@ -2240,7 +2244,7 @@ const A={
     clearTimeout(i._hide);if(show)i._hide=setTimeout(()=>{if(i.isConnected&&i.type==='text')A.toggleKey({},el)},30000)},
   saveConn:async()=>{const url=val('s_url'),key=val('s_key');
     if(url&&!URL_RE.test(url)){toast('That URL should end in /exec and start with https://script.google.com/',4000);return}
-    CONN={url,key,device:val('s_dev')||deviceName()};LS.set('flow2.conn',CONN);META.lastErr='';
+    CONN={...CONN,url,key,device:val('s_dev')||deviceName()};if(!key)delete CONN.email;LS.set('flow2.conn',CONN);META.lastErr='';
     if(!url){setStatus();toast('Disconnected — data stays on this device');return}
     toast('Connecting…',8000);
     try{const r=await api('ping');if(!r.setup)throw new Error('Connected, but run setup() in Apps Script first');toast('✅ Connected — syncing');log('info','sync','Connected to bridge v'+r.version);META.lastFull=0;await sync({full:true});settingsSheet()}
@@ -2265,8 +2269,8 @@ const A={
   exportLogs:()=>download(`flow-logs-${todayS()}.txt`,LOGS.map(l=>`${new Date(l.t).toISOString()}\t${l.level}\t${l.area}\t${l.msg}\t${l.detail||''}`).join('\n'),'text/plain'),
   clearLogs:()=>{LOGS=[];LS.set('flow2.log',LOGS);settingsSheet()},
   notifPerm:async()=>{if(!('Notification'in window)){toast('This browser has no notifications — on iPhone, add Flow to your Home Screen first');return}const p=await Notification.requestPermission();toast(p==='granted'?'🔔 Timer alerts on':'Notifications not allowed')},
-  gateClose:()=>{$('#gate')?.remove()},
-  signIn:()=>{const url=val('s_url');if(!URL_RE.test(url)){toast('Add the Web App URL first',3500);return}CONN.url=url;LS.set('flow2.conn',CONN);closeSheet();gate(true)},
+  gateClose:()=>{$('#gate')?.remove();LS.set('flow2.noGate',1)},
+  signIn:()=>{const url=val('s_url')||DEFAULT_URL;if(!URL_RE.test(url)){toast('Add the Web App URL first',3500);return}CONN.url=url;LS.set('flow2.conn',CONN);closeSheet();gate(true)},
   signOut:()=>{if(!confirm(`Sign out and erase Flow data on this device?${pending()?`\n\n⚠️ ${pending()} change(s) haven't synced and will be lost.`:''}\n\nYour Google Sheet is not touched.`))return;
     CONN.key='';LS.set('flow2.conn',CONN);wipeDevice()},
   resetDevice:async()=>{if(!confirm(`Erase Flow data on this device?${pending()?`\n\n⚠️ ${pending()} change(s) haven't synced and will be lost.`:''}\n\nYour Google Sheet and Drive backups are not touched.`))return;await snapshot('before reset');wipeDevice()},
@@ -2362,13 +2366,13 @@ async function gate(force){
       catch(e){msg(e.message)}}});
     google.accounts.id.renderButton($('#gateBtn'),{theme:'filled_black',size:'large',shape:'pill',text:'signin_with'});
   }catch(e){msg(e.message)}
-  if(force)g.insertAdjacentHTML('beforeend','<button class="btn sm" data-a="gateClose" style="position:absolute;top:calc(12px + var(--safeT,0px));right:12px">Close</button>');
+  if(force)g.insertAdjacentHTML('beforeend','<button class="btn sm" data-a="gateClose" style="position:absolute;top:calc(12px + var(--safeT,0px));right:12px">Use offline</button>');
 }
 
 /* ================================================================ boot */
 {const qt=new URLSearchParams(location.search).get('tab');if(VIEWS[qt])META.tab=qt}
 {const qs=new URLSearchParams(location.search),w=new URLSearchParams(location.search);if(qs.get('watch')){['watch','kcal','steps','mins','sleep','date'].forEach(k=>qs.delete(k));try{history.replaceState(history.state,'',location.pathname+(qs.toString()?'?'+qs:'')+location.hash)}catch(e){}setTimeout(()=>watchIn(w),0)}}
-render();gate();
+render();gate(!CONN.key&&!CONN.email&&!LS.get('flow2.noGate',0));
 /* Quick add from the Dashboard: ?add=<text> is read like the quick-add box, confirmed, then removed from the address */
 {const qs=new URLSearchParams(location.search),qa=qs.get('add');
   if(qa!==null){qs.delete('add');try{history.replaceState(history.state,'',location.pathname+(qs.toString()?'?'+qs:'')+location.hash)}catch(e){}
