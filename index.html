@@ -374,7 +374,7 @@ label.f>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;
 'use strict';
 try{if(localStorage.getItem('flow.sideOff'))document.body.classList.add('side-off')}catch(e){}
 /* ================================================================ basics */
-const APP_VERSION='2.20.1';
+const APP_VERSION='2.20.2';
 const APP_TITLE='Flow — Today, Plan, Study, Close & Habits';
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -1883,7 +1883,7 @@ async function settingsSheet(){
   openSheet(`<h2 class="st" id="sheetTitle">Settings</h2>
   <h3>You</h3><label class="f"><span>Name (for greetings)</span><input id="s_name" value="${esc(META.prefs.name||'')}" maxlength="40"></label>
   <h3>Connection</h3>
-  <div class="btns" style="margin:4px 0 10px">${CONN.email?`<span class="small muted" style="align-self:center">${CONN.key?'Signed in as':'Signed out:'} <b>${esc(CONN.email)}</b></span>${CONN.key?'<button class="btn sm" data-a="signOut">Sign out</button>':'<button class="btn sm pri" data-a="signIn">Sign in with Google</button>'}`:CONN.key?'<span class="small muted" style="align-self:center">Connected with an app key</span>':'<button class="btn pri" data-a="signIn">Sign in with Google</button>'}</div>
+  <div class="btns" style="margin:4px 0 10px">${CONN.email?`<span class="small muted" style="align-self:center">${CONN.key?'Signed in as':'Signed out:'} <b>${esc(CONN.email)}</b></span>${CONN.key?'<button class="btn sm" data-a="signOut">Sign out</button>':'<button class="btn sm pri" data-a="signIn">Sign in with Google</button>'}`:CONN.key?'<span class="small muted" style="align-self:center">Connected</span><button class="btn sm" data-a="signIn">Sign in with Google</button><button class="btn sm" data-a="signOut">Sign out</button>':'<button class="btn pri" data-a="signIn">Sign in with Google</button>'}</div>
   <details class="small"><summary class="muted">Advanced: another bridge or an app key</summary>
   <label class="f"><span>Web App URL</span><input id="s_url" value="${esc(CONN.url)}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off" spellcheck="false"></label>
   <label class="f"><span>App key</span><div class="pw"><input id="s_key" type="password" value="${esc(CONN.key)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="flow_…"><button type="button" class="icon-btn" data-a="toggleKey" aria-label="Show app key" aria-pressed="false" aria-controls="s_key">${EYE}</button></div></label>
